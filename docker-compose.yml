@@ -16,5 +16,14 @@ services:
             timeout: 3s
             retries: 30
 
+    migrate:
+        image: migrate/migrate:v4.18.3
+        depends_on:
+            postgres:
+                condition: service_healthy
+        volumes:
+            - ./migrations:/migrations:ro
+        command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/payments?sslmode=disable", "up"]
+
 volumes:
     pgdata:
