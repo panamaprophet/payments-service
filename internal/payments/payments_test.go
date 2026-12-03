@@ -9,9 +9,11 @@ import (
 
 func TestCreateBulkRules(t *testing.T) {
 	valid := Payment{PayeeUUID: "payee", AmountCents: 100, Description: "fee"}
+
 	with := func(change func(*Payment)) []Payment {
 		p := valid
 		change(&p)
+
 		return []Payment{valid, p}
 	}
 
@@ -29,6 +31,7 @@ func TestCreateBulkRules(t *testing.T) {
 		{"missing description", with(func(p *Payment) { p.Description = "" }), ErrMissingDescription},
 		{"blank description", with(func(p *Payment) { p.Description = " \t" }), ErrMissingDescription},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := CreateBulk(context.Background(), nil, "payer", tt.payments); !errors.Is(err, tt.want) {
