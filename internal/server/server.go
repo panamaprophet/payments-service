@@ -44,39 +44,48 @@ var errorResponses = map[error]errorResponse{
 
 func New(pool *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
+
 	mux.HandleFunc("POST /payments/bulk", func(w http.ResponseWriter, r *http.Request) {
 		var req bulkRequest
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&req); err != nil {
-			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-				writeError(w, http.StatusBadRequest, "body_too_large")
-				return
-			}
+
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&req)
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+			writeError(w, http.StatusBadRequest, "body_too_large")
+			return
+		}
+
+		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_json")
 			return
 		}
 
 		ps := make([]payments.Payment, len(req.Payments))
+
 		for i, p := range req.Payments {
 			cents, err := money.ParseCents(p.Amount)
 			if err != nil {
 				writeError(w, http.StatusBadRequest, "invalid_amount")
 				return
 			}
+
 			ps[i] = payments.Payment{PayeeUUID: p.PayeeUUID, AmountCents: cents, Description: p.Description}
 		}
 
 		ids, err := payments.CreateBulk(r.Context(), pool, req.PayerUUID, ps)
-		if err != nil {
-			resp, ok := errorResponses[err]
-			if !ok {
-				log.Printf("create bulk payments: %v", err)
-				resp = errorResponse{http.StatusInternalServerError, "internal"}
-			}
+		if resp, known := errorResponses[err]; known {
 			writeError(w, resp.status, resp.code)
 			return
 		}
+
+		if err != nil {
+			log.Printf("create bulk payments: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal")
+			return
+		}
+
 		writeJSON(w, http.StatusCreated, map[string][]int64{"payment_ids": ids})
 	})
+
 	return mux
 }
 
