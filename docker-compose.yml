@@ -25,5 +25,15 @@ services:
             - ./migrations:/migrations:ro
         command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/payments?sslmode=disable", "up"]
 
+    server:
+        build: .
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        environment:
+            DATABASE_URL: postgres://postgres:postgres@postgres:5432/payments?sslmode=disable
+        ports:
+            - "8080:8080"
+
 volumes:
     pgdata:
