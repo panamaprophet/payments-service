@@ -1,0 +1,20 @@
+services:
+    postgres:
+        image: postgres:18
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+            POSTGRES_DB: payments
+        ports:
+            - "5432:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql
+            - ./db/init:/docker-entrypoint-initdb.d:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d payments"]
+            interval: 1s
+            timeout: 3s
+            retries: 30
+
+volumes:
+    pgdata:
